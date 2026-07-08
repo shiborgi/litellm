@@ -1,0 +1,10 @@
+# Segredos
+.env
+
+# Configs geradas a partir dos .tpl no boot (contêm token/gateway)
+config/prometheus.yml
+config/otel-collector.yaml
+config/grafana/provisioning/datasources/datasources.yaml
+
+# Claude Code — local, específico da máquina (pode conter tokens)
+.claude/settings.local.json

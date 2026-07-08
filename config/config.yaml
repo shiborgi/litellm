@@ -1,0 +1,64 @@
+model_list:
+  # --- OpenCode Go (assinatura, endpoint /zen/go/v1/chat/completions) ---
+  # Provider hosted_vllm/ (OpenAI-compatível genérico): funciona tanto em
+  # /v1/chat/completions quanto em /v1/messages (Anthropic). A ponte do
+  # /v1/messages converte para /chat/completions — ao contrário do provider
+  # openai/, que converteria para a Responses API (/responses), inexistente
+  # no OpenCode Go e causaria 404.
+  - model_name: go/glm-5.2
+    litellm_params:
+      model: hosted_vllm/glm-5.2
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/glm-5.1
+    litellm_params:
+      model: hosted_vllm/glm-5.1
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/kimi-k2.7-code
+    litellm_params:
+      model: hosted_vllm/kimi-k2.7-code
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/kimi-k2.6
+    litellm_params:
+      model: hosted_vllm/kimi-k2.6
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/deepseek-v4-pro
+    litellm_params:
+      model: hosted_vllm/deepseek-v4-pro
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/deepseek-v4-flash
+    litellm_params:
+      model: hosted_vllm/deepseek-v4-flash
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/mimo-v2.5
+    litellm_params:
+      model: hosted_vllm/mimo-v2.5
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  - model_name: go/mimo-v2.5-pro
+    litellm_params:
+      model: hosted_vllm/mimo-v2.5-pro
+      api_base: https://opencode.ai/zen/go/v1
+      api_key: os.environ/OPENCODE_ZEN_API_KEY
+  # Nota: minimax-* e qwen* do Go usam o endpoint /messages (protocolo
+  # Anthropic nativo), fora do escopo do provider hosted_vllm/.
+
+mcp_servers:
+  yooga:
+    # yooga-mcp roda em outra rede de container; alcançável pelo gateway do
+    # host (porta 8080 publicada via -p). Rota container->container direta
+    # entre sub-redes não funciona.
+    url: http://192.168.65.1:8080/mcp
+    transport: http
+    description: Proxy MCP autenticado para a API REST da Yooga
+
+general_settings:
+  store_model_in_db: true
+
+litellm_settings:
+  callbacks: ["prometheus", "otel"]
