@@ -73,7 +73,7 @@ recarrega o provisioning por polling — não precisa recriar o container
 
 | Provider | Regex sobre `model` | Exemplos |
 |---|---|---|
-| Claude | `claude-.*` | claude-sonnet-5, claude-opus-4-8, claude-haiku-4-5, claude-fable-5 |
+| Claude | `claude-(sonnet-5\|opus-4-8\|haiku-4-5\|fable-5)$` | claude-sonnet-5, claude-opus-4-8, claude-haiku-4-5, claude-fable-5 |
 | Codex | `gpt-5\.[456].*` | gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5, gpt-5.4, gpt-5.4-mini |
 | OpenCode | `glm-.*\|kimi-.*\|deepseek-.*\|mimo-.*\|minimax-.*\|qwen.*` | glm-5.2, kimi-k2.7-code, deepseek-v4-pro, deepseek-v4-flash, mimo-v2.5-pro, minimax-m3, qwen3.7-max |
 
