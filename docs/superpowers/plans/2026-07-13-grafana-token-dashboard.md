@@ -334,7 +334,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[5h]))",
+          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[5h]))",
           "refId": "A",
           "instant": true
         }
@@ -356,7 +356,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[7d]))",
+          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[7d]))",
           "refId": "A",
           "instant": true
         }
@@ -378,7 +378,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[30d]))",
+          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[30d]))",
           "refId": "A",
           "instant": true
         }
@@ -400,7 +400,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\.[456].*\"}[5h]))",
+          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[5h]))",
           "refId": "A",
           "instant": true
         }
@@ -422,7 +422,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\.[456].*\"}[7d]))",
+          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[7d]))",
           "refId": "A",
           "instant": true
         }
@@ -444,7 +444,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\.[456].*\"}[30d]))",
+          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[30d]))",
           "refId": "A",
           "instant": true
         }
@@ -466,7 +466,7 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[$__rate_interval]))",
+          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__rate_interval]))",
           "legendFormat": "{{model}}",
           "refId": "A"
         }
@@ -482,28 +482,28 @@ with this exact content (27 panels: 3 provider rows × [6 stat panels for
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "A"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "B"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\.[456].*\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "C"
         },
         {
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"gpt-5\\.[456].*\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "D"
@@ -785,7 +785,7 @@ Expected: a JSON array with one object where `"uid": "litellm-tokens"` and
 ```bash
 cd /Users/wada/Development/containers/litellm
 set -a; source .env; set +a
-for regex in 'claude-.*' 'gpt-5\.[456].*' 'glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*'; do
+for regex in 'claude-.*' 'gpt-5\\.[456].*' 'glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*'; do
   echo "== $regex =="
   curl -s --data-urlencode "query=sum(increase(litellm_total_tokens_metric_total{model=~\"$regex\"}[7d]))" \
     'http://localhost:9090/api/v1/query' | python3 -c "import json,sys; d=json.load(sys.stdin); print(d['status'], d['data']['result'])"
