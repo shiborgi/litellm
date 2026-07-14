@@ -8,3 +8,5 @@ config/grafana/provisioning/datasources/datasources.yaml
 
 # Claude Code — local, específico da máquina (pode conter tokens)
 .claude/settings.local.json
+.github/workflows/*.yml
+.github/workflows/*.yaml
