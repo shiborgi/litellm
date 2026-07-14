@@ -1,9 +1,9 @@
 # Segredos
 .env
+config/secrets/
 
-# Configs geradas a partir dos .tpl no boot (contêm token/gateway)
+# Configs geradas a partir dos .tpl no boot (injetam o master key)
 config/prometheus.yml
-config/otel-collector.yaml
 config/grafana/provisioning/datasources/datasources.yaml
 
 # Claude Code — local, específico da máquina (pode conter tokens)

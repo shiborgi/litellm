@@ -1,31 +1,18 @@
 {
   "uid": "litellm-tokens",
-  "title": "LiteLLM — tokens e custo por provider",
+  "title": "LiteLLM — tokens por modelo",
   "tags": [
     "litellm"
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "30s",
   "time": {
     "from": "now-6h",
     "to": "now"
   },
   "panels": [
-    {
-      "id": 1,
-      "type": "row",
-      "title": "Claude",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 0
-      },
-      "collapsed": false,
-      "panels": []
-    },
     {
       "id": 2,
       "type": "stat",
@@ -34,7 +21,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 1
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -46,7 +33,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[5h]))",
+          "expr": "sum(increase(litellm_total_tokens_metric_total{model!~\"MCP:.*\"}[5h]))",
           "refId": "A",
           "instant": true
         }
@@ -78,7 +65,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 1
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -90,7 +77,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[7d]))",
+          "expr": "sum(increase(litellm_total_tokens_metric_total{model!~\"MCP:.*\"}[7d]))",
           "refId": "A",
           "instant": true
         }
@@ -122,7 +109,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 1
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -134,7 +121,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[30d]))",
+          "expr": "sum(increase(litellm_total_tokens_metric_total{model!~\"MCP:.*\"}[30d]))",
           "refId": "A",
           "instant": true
         }
@@ -166,7 +153,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 1
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -178,7 +165,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[5h]))",
+          "expr": "sum(increase(litellm_spend_metric_total{model!~\"MCP:.*\"}[5h]))",
           "refId": "A",
           "instant": true
         }
@@ -210,7 +197,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 1
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -222,7 +209,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[7d]))",
+          "expr": "sum(increase(litellm_spend_metric_total{model!~\"MCP:.*\"}[7d]))",
           "refId": "A",
           "instant": true
         }
@@ -254,7 +241,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 1
+        "y": 0
       },
       "datasource": {
         "type": "prometheus",
@@ -266,7 +253,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[30d]))",
+          "expr": "sum(increase(litellm_spend_metric_total{model!~\"MCP:.*\"}[30d]))",
           "refId": "A",
           "instant": true
         }
@@ -293,12 +280,12 @@
     {
       "id": 8,
       "type": "timeseries",
-      "title": "Claude — tokens ao longo do tempo",
+      "title": "Tokens ao longo do tempo (por modelo)",
       "gridPos": {
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 5
+        "y": 4
       },
       "datasource": {
         "type": "prometheus",
@@ -310,7 +297,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[$__rate_interval]))",
+          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model!~\"MCP:.*\"}[$__rate_interval]))",
           "legendFormat": "{{model}}",
           "refId": "A"
         }
@@ -330,12 +317,12 @@
     {
       "id": 9,
       "type": "table",
-      "title": "Claude — consumo por modelo",
+      "title": "Consumo por modelo (no período)",
       "gridPos": {
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 13
+        "y": 12
       },
       "datasource": {
         "type": "prometheus",
@@ -347,7 +334,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model!~\"MCP:.*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "A"
@@ -357,7 +344,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model!~\"MCP:.*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "B"
@@ -367,7 +354,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model!~\"MCP:.*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "C"
@@ -377,1267 +364,7 @@
             "type": "prometheus",
             "uid": "prometheus"
           },
-          "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"claude-(sonnet-5|opus-4-8|haiku-4-5|fable-5)$\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "D"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "Value #A": "Input tokens",
-              "Value #B": "Output tokens",
-              "Value #C": "Total tokens",
-              "Value #D": "Custo USD"
-            },
-            "excludeByName": {
-              "Time": true
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "fields": {},
-            "sort": [
-              {
-                "field": "Total tokens",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Custo USD"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyUSD"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 10,
-      "type": "row",
-      "title": "Codex",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 21
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 11,
-      "type": "stat",
-      "title": "Tokens (5h)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 0,
-        "y": 22
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[5h]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 12,
-      "type": "stat",
-      "title": "Tokens (7d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 22
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[7d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 13,
-      "type": "stat",
-      "title": "Tokens (30d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 22
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[30d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 14,
-      "type": "stat",
-      "title": "Custo (5h)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 12,
-        "y": 22
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[5h]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 15,
-      "type": "stat",
-      "title": "Custo (7d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 16,
-        "y": 22
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[7d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 16,
-      "type": "stat",
-      "title": "Custo (30d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 20,
-        "y": 22
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[30d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 17,
-      "type": "timeseries",
-      "title": "Codex — tokens ao longo do tempo",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 26
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__rate_interval]))",
-          "legendFormat": "{{model}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "stacking": {
-              "mode": "normal"
-            }
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 18,
-      "type": "table",
-      "title": "Codex — consumo por modelo",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 34
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"gpt-5\\\\.[456].*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "D"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "Value #A": "Input tokens",
-              "Value #B": "Output tokens",
-              "Value #C": "Total tokens",
-              "Value #D": "Custo USD"
-            },
-            "excludeByName": {
-              "Time": true
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "fields": {},
-            "sort": [
-              {
-                "field": "Total tokens",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Custo USD"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyUSD"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 19,
-      "type": "row",
-      "title": "OpenCode",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 42
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 20,
-      "type": "stat",
-      "title": "Tokens (5h)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 0,
-        "y": 43
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[5h]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 21,
-      "type": "stat",
-      "title": "Tokens (7d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 43
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[7d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 22,
-      "type": "stat",
-      "title": "Tokens (30d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 43
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[30d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 23,
-      "type": "stat",
-      "title": "Custo (5h)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 12,
-        "y": 43
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[5h]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 24,
-      "type": "stat",
-      "title": "Custo (7d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 16,
-        "y": 43
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[7d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 25,
-      "type": "stat",
-      "title": "Custo (30d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 20,
-        "y": 43
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[30d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 26,
-      "type": "timeseries",
-      "title": "OpenCode — tokens ao longo do tempo",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 47
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[$__rate_interval]))",
-          "legendFormat": "{{model}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "stacking": {
-              "mode": "normal"
-            }
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 27,
-      "type": "table",
-      "title": "OpenCode — consumo por modelo",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 55
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"glm-.*|kimi-.*|deepseek-.*|mimo-.*|minimax-.*|qwen.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "D"
-        }
-      ],
-      "transformations": [
-        {
-          "id": "merge",
-          "options": {}
-        },
-        {
-          "id": "organize",
-          "options": {
-            "renameByName": {
-              "Value #A": "Input tokens",
-              "Value #B": "Output tokens",
-              "Value #C": "Total tokens",
-              "Value #D": "Custo USD"
-            },
-            "excludeByName": {
-              "Time": true
-            }
-          }
-        },
-        {
-          "id": "sortBy",
-          "options": {
-            "fields": {},
-            "sort": [
-              {
-                "field": "Total tokens",
-                "desc": true
-              }
-            ]
-          }
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": [
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "Custo USD"
-            },
-            "properties": [
-              {
-                "id": "unit",
-                "value": "currencyUSD"
-              }
-            ]
-          }
-        ]
-      }
-    },
-    {
-      "id": 28,
-      "type": "row",
-      "title": "Antigravity",
-      "gridPos": {
-        "h": 1,
-        "w": 24,
-        "x": 0,
-        "y": 63
-      },
-      "collapsed": false,
-      "panels": []
-    },
-    {
-      "id": 29,
-      "type": "stat",
-      "title": "Tokens (5h)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 0,
-        "y": 64
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gemini-.*\"}[5h]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 30,
-      "type": "stat",
-      "title": "Tokens (7d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 4,
-        "y": 64
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gemini-.*\"}[7d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 31,
-      "type": "stat",
-      "title": "Tokens (30d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 8,
-        "y": 64
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_total_tokens_metric_total{model=~\"gemini-.*\"}[30d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 32,
-      "type": "stat",
-      "title": "Custo (5h)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 12,
-        "y": 64
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gemini-.*\"}[5h]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 33,
-      "type": "stat",
-      "title": "Custo (7d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 16,
-        "y": 64
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gemini-.*\"}[7d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 34,
-      "type": "stat",
-      "title": "Custo (30d)",
-      "gridPos": {
-        "h": 4,
-        "w": 4,
-        "x": 20,
-        "y": 64
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum(increase(litellm_spend_metric_total{model=~\"gemini-.*\"}[30d]))",
-          "refId": "A",
-          "instant": true
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "currencyUSD"
-        },
-        "overrides": []
-      },
-      "options": {
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "textMode": "auto",
-        "colorMode": "value",
-        "graphMode": "none"
-      }
-    },
-    {
-      "id": 35,
-      "type": "timeseries",
-      "title": "Antigravity — tokens ao longo do tempo",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 68
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gemini-.*\"}[$__rate_interval]))",
-          "legendFormat": "{{model}}",
-          "refId": "A"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "unit": "short",
-          "custom": {
-            "stacking": {
-              "mode": "normal"
-            }
-          }
-        },
-        "overrides": []
-      }
-    },
-    {
-      "id": 36,
-      "type": "table",
-      "title": "Antigravity — consumo por modelo",
-      "gridPos": {
-        "h": 8,
-        "w": 24,
-        "x": 0,
-        "y": 76
-      },
-      "datasource": {
-        "type": "prometheus",
-        "uid": "prometheus"
-      },
-      "targets": [
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_input_tokens_metric_total{model=~\"gemini-.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_output_tokens_metric_total{model=~\"gemini-.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"gemini-.*\"}[$__range]))",
-          "format": "table",
-          "instant": true,
-          "refId": "C"
-        },
-        {
-          "datasource": {
-            "type": "prometheus",
-            "uid": "prometheus"
-          },
-          "expr": "sum by (model) (increase(litellm_spend_metric_total{model=~\"gemini-.*\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_spend_metric_total{model!~\"MCP:.*\"}[$__range]))",
           "format": "table",
           "instant": true,
           "refId": "D"

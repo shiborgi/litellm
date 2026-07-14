@@ -1,0 +1,82 @@
+{
+  "uid": "litellm-mcp",
+  "title": "LiteLLM — traces MCP",
+  "tags": [
+    "litellm"
+  ],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 4,
+  "refresh": "30s",
+  "time": {
+    "from": "now-1h",
+    "to": "now"
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "traces",
+      "title": "Traces MCP",
+      "gridPos": {
+        "h": 24,
+        "w": 24,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "tempo",
+        "uid": "tempo"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "tempo",
+            "uid": "tempo"
+          },
+          "query": "{ .http.route = \"/mcp/\" && .metadata.user_api_key_user_id =~ \"$user\" }",
+          "queryType": "traceql",
+          "refId": "A",
+          "limit": 50
+        }
+      ],
+      "options": {
+        "showTraceTypeName": true
+      }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "user",
+        "label": "Usuário",
+        "type": "custom",
+        "query": ".*,bartender",
+        "options": [
+          {
+            "text": "All",
+            "value": ".*",
+            "selected": true
+          },
+          {
+            "text": "bartender",
+            "value": "bartender"
+          },
+          {
+            "text": "(sem user_id — master key)",
+            "value": ""
+          }
+        ],
+        "current": {
+          "selected": true,
+          "text": "All",
+          "value": ".*"
+        },
+        "multi": false,
+        "includeAll": false,
+        "hide": 0,
+        "skipUrlSync": false,
+        "sort": 1
+      }
+    ]
+  }
+}

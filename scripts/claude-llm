@@ -1,0 +1,227 @@
+#!/usr/bin/env bash
+# claude-llm — alterna o backend do Claude Code entre Anthropic (default) e LiteLLM.
+#
+# Roda 100% fora do modelo (shell + jq + curl): funciona mesmo com o crédito
+# Anthropic zerado — que é exatamente quando você precisa dele. Substitui a
+# antiga skill /llm, que dependia do modelo para executar.
+#
+# A troca é POR DIRETÓRIO: escreve no .claude/settings.local.json exatamente
+# onde o comando foi executado. Não sobe a árvore procurando .claude/ ou .git/.
+# O ~/.claude/settings.json global nunca é tocado — o local tem precedência e
+# sobrepõe o global só naquele projeto.
+#
+# Uso:
+#   claude-llm                 # status do backend no projeto atual
+#   claude-llm litellm         # menu: escolha um modelo do LiteLLM e aplique
+#   claude-llm litellm MODELO  # aplica direto (ex.: claude-llm litellm go/glm-5.2)
+#   claude-llm anthropic       # reverte o projeto para o default Anthropic
+#   claude-llm models          # lista os modelos disponíveis no LiteLLM
+#
+# O que a troca faz no .claude/settings.local.json do projeto:
+#   env.ANTHROPIC_BASE_URL                     -> http://localhost:4000
+#   env.ANTHROPIC_AUTH_TOKEN                   -> virtual key dedicada (claude-code)
+#   env.ANTHROPIC_DEFAULT_{OPUS,SONNET,HAIKU,FABLE}_MODEL -> modelo escolhido (aliases/background)
+#   env.CLAUDE_CODE_SUBAGENT_MODEL             -> modelo escolhido (força todos os subagentes)
+#   env.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY -> "1" (/model lista os modelos do LiteLLM)
+#   model                                      -> modelo escolhido (o anterior é salvo e
+#                                                 restaurado no revert)
+# Em repo git, garante .claude/settings.local.json no .gitignore (o token vai no arquivo).
+#
+# Modelo "claude/*" (ex.: claude/sonnet-5, claude/opus-4-8) = modelo nativo
+# Anthropic servido pela SUA assinatura (Pro/Max) via sidecar claude-proxy, que
+# guarda o OAuth server-side. Modelo "codex/*" (ex.: codex/gpt-5.6-sol) = idem
+# pela assinatura ChatGPT via sidecar codex-proxy. Nos dois casos o Claude Code
+# NÃO repassa OAuth: cai no caso padrão de troca (ANTHROPIC_AUTH_TOKEN = virtual
+# key). Setar o AUTH_TOKEN é o que SUPRIME o OAuth da assinatura local do Claude
+# Code — senão ele vazaria em Authorization e o litellm repassaria pro sidecar,
+# que rejeita com 401. Não precisa estar logado em assinatura no Claude Code:
+# quem autentica é o sidecar (rode o `npm run auth` dele uma vez).
+#
+# Env é lido no startup: depois de trocar, abra uma NOVA sessão do claude no
+# projeto. Dentro dela, /model mostra os modelos do proxy (gateway discovery).
+#
+# Token: ~/.claude/.litellm-claude-token — virtual key do usuário "claude"
+# (alias claude-code, budget $5/mês, sem restrição de modelos). Para (re)provisionar:
+#   M=$(grep ^LITELLM_MASTER_KEY ~/Development/containers/litellm/.env | cut -d= -f2)
+#   curl -X POST http://localhost:4000/user/new -H "Authorization: Bearer $M" \
+#     -H "Content-Type: application/json" \
+#     -d '{"user_id":"claude","user_alias":"claude","user_email":"claude@local"}'
+#   curl -X POST http://localhost:4000/key/generate -H "Authorization: Bearer $M" \
+#     -H "Content-Type: application/json" \
+#     -d '{"user_id":"claude","key_alias":"claude-code","models":[],"max_budget":5.0,"budget_duration":"1mo"}'
+#   printf '%s' '<token da resposta>' > ~/.claude/.litellm-claude-token
+#   chmod 600 ~/.claude/.litellm-claude-token
+set -euo pipefail
+
+ROOT=$PWD
+SETTINGS="${CLAUDE_LLM_SETTINGS:-$ROOT/.claude/settings.local.json}"
+STATE="${CLAUDE_LLM_STATE:-$(dirname "$SETTINGS")/.claude-llm-state.json}"
+GLOBAL="$HOME/.claude/settings.json"
+TOKEN_FILE="$HOME/.claude/.litellm-claude-token"
+BASE_URL="${CLAUDE_LLM_BASE_URL:-http://localhost:4000}"
+
+err() { echo "erro: $*" >&2; exit 1; }
+
+need() { command -v "$1" >/dev/null || err "'$1' não encontrado no PATH"; }
+need jq
+need curl
+
+ensure_settings() {
+  mkdir -p "$(dirname "$SETTINGS")"
+  [ -f "$SETTINGS" ] || echo '{}' > "$SETTINGS"
+}
+
+token() {
+  [ -s "$TOKEN_FILE" ] || err "token ausente: $TOKEN_FILE — veja o cabeçalho deste script para provisionar"
+  cat "$TOKEN_FILE"
+}
+
+proxy_up() {
+  curl -s -m 3 -o /dev/null -w '%{http_code}' "$BASE_URL/health/liveliness" 2>/dev/null | grep -q 200
+}
+
+backend() {
+  [ -f "$SETTINGS" ] || { echo anthropic; return; }
+  jq -r 'if (.env.ANTHROPIC_BASE_URL // "") != "" then "litellm" else "anthropic" end' "$SETTINGS"
+}
+
+warn_global_leftover() {
+  if [ -f "$GLOBAL" ] && jq -e '(.env.ANTHROPIC_BASE_URL // "") != ""' "$GLOBAL" >/dev/null; then
+    echo "aviso: o GLOBAL ($GLOBAL) ainda tem env ANTHROPIC_* de uma troca antiga — remova de lá" >&2
+  fi
+}
+
+# Em repo git, o token não pode ir parar num commit.
+ensure_gitignored() {
+  [ -d "$ROOT/.git" ] || return 0
+  git -C "$ROOT" check-ignore -q .claude/settings.local.json 2>/dev/null && return 0
+  echo '.claude/settings.local.json' >> "$ROOT/.gitignore"
+  echo "adicionado .claude/settings.local.json ao $ROOT/.gitignore (o arquivo carrega o token)"
+}
+
+# Escreve o resultado de um filtro jq de volta no settings, atomicamente.
+jq_write() {
+  local filter=$1; shift
+  local tmp
+  tmp=$(mktemp "${SETTINGS}.XXXXXX")
+  if jq "$@" "$filter" "$SETTINGS" > "$tmp" && jq -e . "$tmp" >/dev/null; then
+    mv "$tmp" "$SETTINGS"
+  else
+    rm -f "$tmp"
+    err "edição do settings falhou — arquivo original intacto"
+  fi
+}
+
+list_models() {
+  proxy_up || err "LiteLLM não responde em $BASE_URL — suba a stack (~/Development/containers/litellm/start.sh)"
+  curl -s -m 5 "$BASE_URL/v1/models" -H "Authorization: Bearer $(token)" \
+    | jq -r '.data[].id '
+}
+
+cmd_status() {
+  local b m
+  b=$(backend)
+  echo "projeto: $ROOT"
+  if [ "$b" = litellm ]; then
+    m=$(jq -r '.model // "(default)"' "$SETTINGS")
+    echo "backend: litellm ($(jq -r '.env.ANTHROPIC_BASE_URL' "$SETTINGS"))  [via $SETTINGS]"
+    echo "modelo:  $m"
+    echo "modo:    virtual key (ANTHROPIC_AUTH_TOKEN)"
+    proxy_up && echo "proxy:   ok" || echo "proxy:   FORA DO AR ($BASE_URL)"
+  else
+    echo "backend: anthropic (default)"
+  fi
+  warn_global_leftover
+  echo
+  echo "troca:   claude-llm litellm | claude-llm anthropic  (reinicie o claude depois)"
+}
+
+cmd_litellm() {
+  local model=${1:-}
+  if [ -z "$model" ]; then
+    local models=()
+    while IFS= read -r line; do models+=("$line"); done < <(list_models)
+    [ "${#models[@]}" -gt 0 ] || err "LiteLLM não retornou modelos"
+    echo "Modelos disponíveis no LiteLLM:"
+    local i=1
+    for m in "${models[@]}"; do printf '  %2d) %s\n' "$i" "$m"; i=$((i+1)); done
+    printf 'Escolha [1-%d]: ' "${#models[@]}"
+    read -r choice
+    case "$choice" in
+      (*[!0-9]*|'') err "escolha inválida" ;;
+    esac
+    [ "$choice" -ge 1 ] && [ "$choice" -le "${#models[@]}" ] || err "escolha inválida"
+    model=${models[$((choice-1))]}
+  fi
+
+  proxy_up || err "LiteLLM não responde em $BASE_URL — suba a stack antes de trocar"
+  local tok
+  tok=$(token)
+  ensure_settings
+
+  # Guarda o model local vigente (só na primeira troca; trocas de modelo
+  # litellm->litellm não sobrescrevem o valor a restaurar).
+  if [ "$(backend)" = anthropic ]; then
+    jq -n --slurpfile s "$SETTINGS" '{prev_model: ($s[0].model // null)}' > "$STATE"
+  fi
+
+  # Todos os modelos (inclusive claude/*) usam a virtual key via ANTHROPIC_AUTH_TOKEN.
+  # A assinatura (Claude/ChatGPT) fica nos sidecars claude-proxy/codex-proxy, que
+  # guardam o OAuth server-side — o Claude Code NÃO repassa OAuth nenhum. Setar
+  # ANTHROPIC_AUTH_TOKEN suprime o OAuth da assinatura local do Claude Code, que
+  # senão vazaria como Authorization e o litellm repassaria (401 no sidecar).
+  jq_write '
+    .env.ANTHROPIC_BASE_URL = $url
+    | .env.ANTHROPIC_AUTH_TOKEN = $tok
+    | .env |= del(.ANTHROPIC_CUSTOM_HEADERS)
+    | .env.ANTHROPIC_DEFAULT_OPUS_MODEL = $model
+    | .env.ANTHROPIC_DEFAULT_SONNET_MODEL = $model
+    | .env.ANTHROPIC_DEFAULT_HAIKU_MODEL = $model
+    | .env.ANTHROPIC_DEFAULT_FABLE_MODEL = $model
+    | .env.CLAUDE_CODE_SUBAGENT_MODEL = $model
+    | .env.CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY = "1"
+    | .model = $model
+  ' --arg url "$BASE_URL" --arg tok "$tok" --arg model "$model"
+  echo "projeto: $ROOT"
+  echo "backend: litellm ($BASE_URL), modelo: $model  [somente este projeto; global intacto]"
+
+  ensure_gitignored
+  warn_global_leftover
+  echo "Abra uma nova sessão do claude neste projeto para valer. Dentro dela, /model lista os modelos do LiteLLM."
+}
+
+cmd_anthropic() {
+  if [ "$(backend)" = anthropic ]; then
+    echo "projeto $ROOT já está no backend anthropic — nada a fazer"
+    warn_global_leftover
+    return 0
+  fi
+  local prev='null'
+  [ -f "$STATE" ] && prev=$(jq -c '.prev_model // null' "$STATE")
+  jq_write '
+    .env |= del(
+      .ANTHROPIC_BASE_URL, .ANTHROPIC_AUTH_TOKEN, .ANTHROPIC_MODEL,
+      .ANTHROPIC_DEFAULT_OPUS_MODEL, .ANTHROPIC_DEFAULT_SONNET_MODEL,
+      .ANTHROPIC_DEFAULT_HAIKU_MODEL, .ANTHROPIC_DEFAULT_FABLE_MODEL,
+      .ANTHROPIC_SMALL_FAST_MODEL, .CLAUDE_CODE_SUBAGENT_MODEL,
+      .CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY,
+      .ANTHROPIC_CUSTOM_HEADERS
+    )
+    | if .env == {} then del(.env) else . end
+    | if $prev == null then del(.model) else .model = $prev end
+  ' --argjson prev "$prev"
+  rm -f "$STATE"
+  warn_global_leftover
+  echo "projeto: $ROOT"
+  echo "backend: anthropic (default)"
+  echo "Abra uma nova sessão do claude para valer."
+}
+
+case "${1:-status}" in
+  status)    cmd_status ;;
+  models)    list_models ;;
+  litellm)   cmd_litellm "${2:-}" ;;
+  anthropic) cmd_anthropic ;;
+  help|-h|--help) sed -n '2,60p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) err "subcomando desconhecido: $1 (use: status | models | litellm [MODELO] | anthropic)" ;;
+esac

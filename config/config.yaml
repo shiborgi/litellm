@@ -1,64 +1,251 @@
+# LiteLLM gateway config — fonte única de verdade.
+#
+# Modos suportados:
+#   - Sem banco: tudo é lido deste arquivo a cada start. Imagem
+#     `ghcr.io/berriai/litellm:main-stable` (sem sufixo `-database`).
+#   - Com banco: requer `litellm-database:*` + Postgres + `store_model_in_db: true`
+#     e variáveis POSTGRES_*. Hoje desativado — sem DB e sem dashboard.
+#
+# Configuração cobre:
+#   - general_settings: master key + flags sem DB + custom_auth
+#   - auth:              tokens adicionais lidos por config/auth.py (custom_auth)
+#   - model_list:        aliases de modelos expostos em /v1/models
+#   - mcp_servers:       gateways MCP agregados em /mcp
+#
+# Source of truth após auth em cada sidecar:
+#   curl -H "Authorization: Bearer $CODEX_PROXY_API_KEY"        localhost:8082/v1/models
+#   curl -H "Authorization: Bearer $ANTIGRAVITY_PROXY_API_KEY"  localhost:8083/v1/models
+#   curl -H "x-api-key: $CLAUDE_PROXY_API_KEY"                  localhost:3456/v1/models
+# claude-proxy expõe /v1/models dinâmico (descoberto via Anthropic). Os aliases
+# abaixo são um subconjunto deliberado; confirme slugs naquele catálogo.
+
+###############################################################################
+# Usuários e chaves (modo sem DB, custom_auth em config/auth.py).
+#
+# - LITELLM_MASTER_KEY (env) é aceita como admin (acesso total) por auth.py.
+# - Tokens adicionais ficam no bloco `auth.tokens` abaixo. Cada chave é a
+#   entrada do dicionário e o valor define permissões:
+#       user_id:     identificador único do usuário
+#       user_role:   "internal_user" (padrão) | "internal_user_viewer" | "proxy_admin"
+#       models:      aliases permitidos; [] ou ausente = todos
+#       mcp_servers: MCPs permitidos; [] ou ausente = todos
+#
+# Para manter tokens fora do versionamento, defina LITELLM_AUTH_PATH apontando
+# para um arquivo gitignored (ex: secrets/auth.yaml) com o mesmo bloco `auth`.
+#
+# Endpoints admin (/user/*, /key/*) exigem DB; sem DB não há persistência.
+###############################################################################
+
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  # Custom auth em config/auth.py (mesmo dir de config.yaml). Resolve
+  # `<dir>/auth.py` e busca `user_api_key_auth`. Bypassa o DB completamente.
+  custom_auth: auth.user_api_key_auth
+  # Quando custom_auth retorna um UserAPIKeyAuth válido, NÃO roda os checks
+  # comuns de DB (key/team lookup) — é o que permite rodar sem Postgres.
+  custom_auth_run_common_checks: false
+  # Modo sem DB: desliga logs que tentariam persistir.
+  disable_spend_logs: true
+  disable_error_logs: true
+  telemetry: false
+  # UI interna fica acessível em /ui mas sem DB não persiste mudanças.
+
+litellm_settings:
+  # Callbacks de observabilidade: sem DB o destino é Prometheus (métricas) e
+  # OTel (traces). Prometheus scrape acontece em /metrics; OTel exporter
+  # aponta direto para Tempo via OTEL_EXPORTER_OTLP_ENDPOINT no env.
+  callbacks: ["prometheus", "otel"]
+  # drop_params: o cliente (pi e sidecars) pode enviar params que um upstream
+  # específico não aceita (ex.: reasoning_effort para MiniMax-M3 via openai/
+  # em api.minimax.io). Sem isso, o gateway devolve 400 antes de encaminhar.
+  # Claude/Codex/Antigravity já tratam reasoning_effort por conta
+  # própria; ativar aqui não muda o comportamento deles.
+  drop_params: true
+
+auth:
+  tokens: {}                                # placeholder; tokens reais vivem
+                                            # em config/secrets/auth.yaml
+                                            # (gitignored), montado em
+                                            # /app/secrets/auth.yaml e apontado
+                                            # por LITELLM_AUTH_PATH no .env.
+
+###############################################################################
+# Modelos expostos em /v1/models.
+###############################################################################
+
 model_list:
-  # --- OpenCode Go (assinatura, endpoint /zen/go/v1/chat/completions) ---
-  # Provider hosted_vllm/ (OpenAI-compatível genérico): funciona tanto em
-  # /v1/chat/completions quanto em /v1/messages (Anthropic). A ponte do
-  # /v1/messages converte para /chat/completions — ao contrário do provider
-  # openai/, que converteria para a Responses API (/responses), inexistente
-  # no OpenCode Go e causaria 404.
-  - model_name: go/glm-5.2
+  # --- Claude via claude-proxy (Anthropic Messages passthrough, OAuth) ---
+  # Provider anthropic/ anexa /v1/messages → api_base SEM /v1.
+  # Chave cliente→proxy vai como x-api-key (Bearer também aceito).
+  - model_name: claude/haiku-4-5
     litellm_params:
-      model: hosted_vllm/glm-5.2
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/glm-5.1
+      model: anthropic/claude-haiku-4-5
+      api_base: http://claude-proxy.internal:3456
+      api_key: os.environ/CLAUDE_PROXY_API_KEY
+  - model_name: claude/sonnet-4-5
     litellm_params:
-      model: hosted_vllm/glm-5.1
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/kimi-k2.7-code
+      model: anthropic/claude-sonnet-4-5
+      api_base: http://claude-proxy.internal:3456
+      api_key: os.environ/CLAUDE_PROXY_API_KEY
+  - model_name: claude/sonnet-5
     litellm_params:
-      model: hosted_vllm/kimi-k2.7-code
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/kimi-k2.6
+      model: anthropic/claude-sonnet-5
+      api_base: http://claude-proxy.internal:3456
+      api_key: os.environ/CLAUDE_PROXY_API_KEY
+  - model_name: claude/opus-4-6
     litellm_params:
-      model: hosted_vllm/kimi-k2.6
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/deepseek-v4-pro
+      model: anthropic/claude-opus-4-6
+      api_base: http://claude-proxy.internal:3456
+      api_key: os.environ/CLAUDE_PROXY_API_KEY
+  - model_name: claude/opus-4-8
     litellm_params:
-      model: hosted_vllm/deepseek-v4-pro
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/deepseek-v4-flash
+      model: anthropic/claude-opus-4-8
+      api_base: http://claude-proxy.internal:3456
+      api_key: os.environ/CLAUDE_PROXY_API_KEY
+  - model_name: claude/fable-5
     litellm_params:
-      model: hosted_vllm/deepseek-v4-flash
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/mimo-v2.5
+      model: anthropic/claude-fable-5
+      api_base: http://claude-proxy.internal:3456
+      api_key: os.environ/CLAUDE_PROXY_API_KEY
+
+  # --- Codex via codex-proxy (OpenAI Chat Completions ← Responses) ---
+  # /v1/models ao vivo: gpt-5.6-sol, gpt-5.6-terra, gpt-5.6-luna, gpt-5.5,
+  # gpt-5.4, gpt-5.4-mini. hosted_vllm/ mantém /chat/completions.
+  - model_name: codex/gpt-5.6-sol
     litellm_params:
-      model: hosted_vllm/mimo-v2.5
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  - model_name: go/mimo-v2.5-pro
+      model: hosted_vllm/gpt-5.6-sol
+      api_base: http://codex-proxy.internal:8082/v1
+      api_key: os.environ/CODEX_PROXY_API_KEY
+  - model_name: codex/gpt-5.6-terra
     litellm_params:
-      model: hosted_vllm/mimo-v2.5-pro
-      api_base: https://opencode.ai/zen/go/v1
-      api_key: os.environ/OPENCODE_ZEN_API_KEY
-  # Nota: minimax-* e qwen* do Go usam o endpoint /messages (protocolo
-  # Anthropic nativo), fora do escopo do provider hosted_vllm/.
+      model: hosted_vllm/gpt-5.6-terra
+      api_base: http://codex-proxy.internal:8082/v1
+      api_key: os.environ/CODEX_PROXY_API_KEY
+  - model_name: codex/gpt-5.6-luna
+    litellm_params:
+      model: hosted_vllm/gpt-5.6-luna
+      api_base: http://codex-proxy.internal:8082/v1
+      api_key: os.environ/CODEX_PROXY_API_KEY
+  - model_name: codex/gpt-5.5
+    litellm_params:
+      model: hosted_vllm/gpt-5.5
+      api_base: http://codex-proxy.internal:8082/v1
+      api_key: os.environ/CODEX_PROXY_API_KEY
+  - model_name: codex/gpt-5.4
+    litellm_params:
+      model: hosted_vllm/gpt-5.4
+      api_base: http://codex-proxy.internal:8082/v1
+      api_key: os.environ/CODEX_PROXY_API_KEY
+  - model_name: codex/gpt-5.4-mini
+    litellm_params:
+      model: hosted_vllm/gpt-5.4-mini
+      api_base: http://codex-proxy.internal:8082/v1
+      api_key: os.environ/CODEX_PROXY_API_KEY
+
+  # --- Antigravity via antigravity-proxy (OpenAI Chat Completions + Images) ---
+  # /v1/models ao vivo (ANTIGRAVITY_MODELS allowlist ∩ discovery):
+  # gemini-3.5-flash-extra-low, gemini-3.5-flash-low, gemini-3-flash-agent,
+  # gemini-3.1-pro-low, gemini-3.1-pro-high, gemini-pro-agent,
+  # gemini-3.1-flash-image (image_generation).
+  - model_name: antigravity/gemini-3.5-flash-extra-low
+    litellm_params:
+      model: hosted_vllm/gemini-3.5-flash-extra-low
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+  - model_name: antigravity/gemini-3.5-flash-low
+    litellm_params:
+      model: hosted_vllm/gemini-3.5-flash-low
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+  - model_name: antigravity/gemini-3-flash-agent
+    litellm_params:
+      model: hosted_vllm/gemini-3-flash-agent
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+  - model_name: antigravity/gemini-3.1-pro-low
+    litellm_params:
+      model: hosted_vllm/gemini-3.1-pro-low
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+  - model_name: antigravity/gemini-3.1-pro-high
+    litellm_params:
+      model: hosted_vllm/gemini-3.1-pro-high
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+  - model_name: antigravity/gemini-pro-agent
+    litellm_params:
+      model: hosted_vllm/gemini-pro-agent
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+  - model_name: antigravity/gemini-3.1-flash-image
+    litellm_params:
+      model: openai/gemini-3.1-flash-image
+      api_base: http://antigravity-proxy.internal:8083/v1
+      api_key: os.environ/ANTIGRAVITY_PROXY_API_KEY
+    model_info:
+      mode: image_generation
+
+  # --- MiniMax (api.minimax.io, OpenAI-compatível /chat/completions, chave direta) ---
+  # API externa (sem proxy local). /v1/models ao vivo:
+  # MiniMax-M3, MiniMax-M2.7(+highspeed), MiniMax-M2.5(+highspeed),
+  # MiniMax-M2.1(+highspeed), MiniMax-M2. openai/ mantém /chat/completions.
+  - model_name: minimax/m3
+    litellm_params:
+      model: openai/MiniMax-M3
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2.7
+    litellm_params:
+      model: openai/MiniMax-M2.7
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2.7-highspeed
+    litellm_params:
+      model: openai/MiniMax-M2.7-highspeed
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2.5
+    litellm_params:
+      model: openai/MiniMax-M2.5
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2.5-highspeed
+    litellm_params:
+      model: openai/MiniMax-M2.5-highspeed
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2.1
+    litellm_params:
+      model: openai/MiniMax-M2.1
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2.1-highspeed
+    litellm_params:
+      model: openai/MiniMax-M2.1-highspeed
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+  - model_name: minimax/m2
+    litellm_params:
+      model: openai/MiniMax-M2
+      api_base: https://api.minimax.io/v1
+      api_key: os.environ/MINIMAX_API_KEY
+
+###############################################################################
+# MCP servers agregados em /mcp.
+# A permissão granular por chave virtual vem de auth.tokens[].mcp_servers;
+# sem entrada (ou lista vazia), o token tem acesso a todos os MCPs.
+###############################################################################
 
 mcp_servers:
   yooga:
-    # yooga-mcp roda em outra rede de container; alcançável pelo gateway do
-    # host (porta 8080 publicada via -p). Rota container->container direta
-    # entre sub-redes não funciona.
-    url: http://192.168.65.1:8080/mcp
+    url: http://yooga.internal:8080/mcp
     transport: http
     description: Proxy MCP autenticado para a API REST da Yooga
-
-general_settings:
-  store_model_in_db: true
-
-litellm_settings:
-  callbacks: ["prometheus", "otel"]
+    auth_type: bearer_token
+    authentication_token: os.environ/YOOGA_MCP_TOKEN
+  google:
+    url: http://google.internal:8081/mcp
+    transport: http
+    description: Google Tasks e Calendar (REST direto, OAuth próprio)
+    auth_type: bearer_token
+    authentication_token: os.environ/GOOGLE_MCP_TOKEN

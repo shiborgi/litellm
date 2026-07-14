@@ -1,122 +1,131 @@
 #!/usr/bin/env bash
-# Sobe a stack LiteLLM (postgres + tempo + otel-collector + litellm + prometheus
-# + grafana) no Apple Containers.
+# Sobe a stack LiteLLM + observabilidade no Apple Containers.
+# Stack: litellm + prometheus + tempo + grafana (4 containers).
+# Sem Postgres; sem OTel collector intermediário (LiteLLM manda OTLP direto
+# para o Tempo). Configuração em config/config.yaml + config/auth.py é a
+# fonte única para models, MCPs, master key, admin users, tokens e callbacks.
 set -euo pipefail
 cd "$(dirname "$0")"
 
 source .env
 
-NETWORK=litellm
+# Rede compartilhada por todos os projetos (litellm, yooga, proxies).
+NETWORK=apps
+# Rede opcional para isolamento de agentes NanoClaw (hostOnly / internal).
+# Quando setada, apenas o container `litellm` é dual-homed: agent net
+# (único par para containers de agente) + apps (proxies, MCPs, Prometheus,
+# Tempo, Grafana).
+AGENT_NETWORK="${NANOCLAW_AGENT_NETWORK:-${AGENT_NETWORK:-}}"
+# Domínio DNS local (sudo container system dns create internal). Com
+# [dns] domain = "internal" no ~/.config/container/config.toml, cada container
+# registra o hostname <nome>.internal no DNS da vmnet — containers se falam
+# por nome, sem IP hardcoded e sem depender do gateway.
+DNS_DOMAIN=internal
 
-get_ip() {
-  container inspect "$1" | jq -r '.[0].status.networks[0].ipv4Address' | cut -d/ -f1
-}
+if ! container system dns list | grep -qw "$DNS_DOMAIN"; then
+  echo "ERRO: domínio DNS '$DNS_DOMAIN' não existe." >&2
+  echo "Rode: sudo container system dns create $DNS_DOMAIN" >&2
+  exit 1
+fi
 
 container network create "$NETWORK" 2>/dev/null || true
 
-# Gateway da rede (IP FIXO da rede, não muda em restart de container). Todo tráfego
-# entre containers passa por aqui + porta publicada no host — nada de IP de container
-# hardcoded, que morre quando o container reinicia e pega IP novo.
-GW=$(container network inspect "$NETWORK" | jq -r '.[0].status.ipv4Gateway')
-echo ">> gateway da rede $NETWORK: $GW"
-container volume create litellm-pgdata 2>/dev/null || true
-container volume create litellm-promdata 2>/dev/null || true
-container volume create litellm-tempodata 2>/dev/null || true
-container volume create litellm-grafanadata 2>/dev/null || true
-
-# --- PostgreSQL ---
-if ! container inspect litellm-postgres >/dev/null 2>&1; then
-  echo ">> Iniciando postgres..."
-  container run -d --name litellm-postgres --network "$NETWORK" \
-    -p 5433:5432 \
-    -e POSTGRES_USER="$POSTGRES_USER" \
-    -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
-    -e POSTGRES_DB="$POSTGRES_DB" \
-    -e PGDATA=/var/lib/postgresql/data/pgdata \
-    -v litellm-pgdata:/var/lib/postgresql/data \
-    docker.io/library/postgres:16-alpine
-fi
-
-echo ">> Aguardando postgres aceitar conexões..."
-for i in $(seq 1 30); do
-  if container exec litellm-postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; then
-    break
+# Garante que um container existente (parado após container system stop/start)
+# seja religado. Sem isso, o bloco seguinte pula a criação e o resto quebra
+# tentando DNS/exec num container inativo.
+ensure_running() {
+  local name="$1"
+  if container inspect "$name" >/dev/null 2>&1; then
+    container start "$name" >/dev/null 2>&1 || true
+    return 0
   fi
-  sleep 1
-done
-container exec litellm-postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+  return 1
+}
 
-PG_IP=$(get_ip litellm-postgres)
-echo ">> postgres em $PG_IP"
-
-# --- Grafana Tempo (backend de traces; antes do collector p/ termos o IP) ---
-if ! container inspect litellm-tempo >/dev/null 2>&1; then
+# --- Grafana Tempo (storage de traces; recebe OTLP direto do LiteLLM) ---
+if ! ensure_running litellm-tempo; then
   echo ">> Iniciando tempo..."
-  # volume ext4 nasce root; a imagem do tempo roda como uid 10001
+  # Volume ext4 nasce root; a imagem do tempo roda como uid 10001.
   container run --rm --entrypoint /bin/sh -u root \
     -v litellm-tempodata:/var/tempo \
     docker.io/grafana/tempo:2.6.1 -c "chown -R 10001:10001 /var/tempo" 2>/dev/null || true
   container run -d --name litellm-tempo --network "$NETWORK" \
     -p 3200:3200 \
-    -p 4327:4317 \
     -v "$PWD/config/tempo.yaml:/etc/tempo.yaml" \
     -v litellm-tempodata:/var/tempo \
     docker.io/grafana/tempo:2.6.1 \
     -config.file=/etc/tempo.yaml
 fi
-
-TEMPO_IP=$(get_ip litellm-tempo)
-echo ">> tempo em $TEMPO_IP (query http:3200)"
-
-# --- OpenTelemetry Collector (antes do litellm p/ termos o IP) ---
-# Gera a config do collector: exporta traces pro Tempo via gateway:4327 (publicado).
-sed "s/__GW__/$GW/" config/otel-collector.yaml.tpl > config/otel-collector.yaml
-
-if ! container inspect litellm-otel >/dev/null 2>&1; then
-  echo ">> Iniciando otel-collector..."
-  container run -d --name litellm-otel --network "$NETWORK" \
-    -p 4317:4317 -p 4318:4318 \
-    -v "$PWD/config:/etc/otelcol" \
-    docker.io/otel/opentelemetry-collector-contrib:latest \
-    --config /etc/otelcol/otel-collector.yaml
-fi
-
-OTEL_IP=$(get_ip litellm-otel)
-echo ">> otel-collector em $OTEL_IP (OTLP http:4318 / grpc:4317 -> tempo)"
+echo ">> tempo em litellm-tempo.$DNS_DOMAIN (OTLP grpc:4317 / http:4318 → query http:3200)"
 
 # --- LiteLLM ---
-if ! container inspect litellm >/dev/null 2>&1; then
-  echo ">> Iniciando litellm..."
-  container run -d --name litellm --network "$NETWORK" \
-    --memory 4g \
-    -p 4000:4000 \
-    -e DATABASE_URL="postgresql://$POSTGRES_USER:$POSTGRES_PASSWORD@$GW:5433/$POSTGRES_DB" \
-    -e LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
-    -e LITELLM_SALT_KEY="$LITELLM_SALT_KEY" \
-    -e OPENCODE_ZEN_API_KEY="${OPENCODE_ZEN_API_KEY:-}" \
-    -e OTEL_EXPORTER="otlp_http" \
-    -e OTEL_ENDPOINT="http://$GW:4318" \
-    -v "$PWD/config:/app/custom" \
-    ghcr.io/berriai/litellm-database:main-stable \
-    --config /app/custom/config.yaml --port 4000
+# Dual-home sobre AGENT_NETWORK quando pedido (isolamento NanoClaw).
+# Apple Container não tem `network connect` — se litellm existe só em apps,
+# recria com as duas redes.
+litellm_needs_recreate=0
+if container inspect litellm >/dev/null 2>&1 && [[ -n "$AGENT_NETWORK" ]]; then
+  if ! container inspect litellm | grep -q "\"network\" *: *\"$AGENT_NETWORK\""; then
+    litellm_needs_recreate=1
+  fi
 fi
-
-LITELLM_IP=$(get_ip litellm)
-echo ">> litellm em $LITELLM_IP (host: http://localhost:4000)"
+if [[ "$litellm_needs_recreate" -eq 1 ]]; then
+  echo ">> Recriando litellm dual-homed ($AGENT_NETWORK + $NETWORK)..."
+  container stop litellm >/dev/null 2>&1 || true
+  container rm litellm >/dev/null 2>&1 || true
+fi
+if [[ -n "$AGENT_NETWORK" ]]; then
+  container network create --internal "$AGENT_NETWORK" 2>/dev/null || true
+fi
+if ! ensure_running litellm; then
+  echo ">> Iniciando litellm..."
+  # apps PRIMEIRO para que o DNS resolva os pares *.internal (proxies, MCPs,
+  # Tempo). agents depois (hostOnly / internal) — containers de agente chegam
+  # por IP.
+  net_args=(--network "$NETWORK")
+  if [[ -n "$AGENT_NETWORK" ]]; then
+    net_args=(--network "$NETWORK" --network "$AGENT_NETWORK")
+    echo ">> redes: $NETWORK (services/DNS) + $AGENT_NETWORK (agent)"
+  fi
+  container run -d --name litellm "${net_args[@]}" \
+    --memory 2g \
+    -p 4000:4000 \
+    -e LITELLM_MASTER_KEY="$LITELLM_MASTER_KEY" \
+    -e CLAUDE_PROXY_API_KEY="${CLAUDE_PROXY_API_KEY:-}" \
+    -e CODEX_PROXY_API_KEY="${CODEX_PROXY_API_KEY:-}" \
+    -e ANTIGRAVITY_PROXY_API_KEY="${ANTIGRAVITY_PROXY_API_KEY:-}" \
+    -e MINIMAX_API_KEY="${MINIMAX_API_KEY:-}" \
+    -e YOOGA_MCP_TOKEN="${YOOGA_MCP_TOKEN:-}" \
+    -e GOOGLE_MCP_TOKEN="${GOOGLE_MCP_TOKEN:-}" \
+    -e SERVER_ROOT_PATH="/litellm" \
+    -e LITELLM_CUSTOM_AUTH=/app/auth.py \
+    -e LITELLM_AUTH_PATH=/app/secrets/auth.yaml \
+    -e OTEL_EXPORTER="otlp_grpc" \
+    -e OTEL_ENDPOINT="http://litellm-tempo.$DNS_DOMAIN:4317" \
+    -e OTEL_EXPORTER_OTLP_ENDPOINT="http://litellm-tempo.$DNS_DOMAIN:4317" \
+    -v "$PWD/config/config.yaml:/app/config.yaml" \
+    -v "$PWD/config/auth.py:/app/auth.py" \
+    -v "$PWD/config/secrets:/app/secrets:ro" \
+    ghcr.io/berriai/litellm:main-stable \
+    --config /app/config.yaml --port 4000
+fi
+echo ">> litellm em litellm.$DNS_DOMAIN:4000 (host: http://localhost:4000)"
+if [[ -n "$AGENT_NETWORK" ]]; then
+  echo ">> litellm também em rede de agentes: $AGENT_NETWORK"
+fi
 
 # --- Prometheus ---
-sed -e "s/__GW__/$GW/" \
-    -e "s/__LITELLM_MASTER_KEY__/$LITELLM_MASTER_KEY/" \
+# Gera a config a partir do .tpl (injeta só o master key; alvo é DNS fixo).
+sed -e "s/__LITELLM_MASTER_KEY__/$LITELLM_MASTER_KEY/" \
+    -e "s/__GW__/litellm-tempo.$DNS_DOMAIN/" \
+    config/grafana/provisioning/datasources/datasources.yaml.tpl \
+    > config/grafana/provisioning/datasources/datasources.yaml
+sed -e "s/__LITELLM_MASTER_KEY__/$LITELLM_MASTER_KEY/" \
+    -e "s|__GW__|litellm.$DNS_DOMAIN|" \
     config/prometheus.yml.tpl > config/prometheus.yml
 
-if container inspect litellm-prometheus >/dev/null 2>&1; then
-  # config já montada via bind mount; recarrega para pegar IP novo do litellm
-  container exec litellm-prometheus kill -HUP 1 2>/dev/null || true
-fi
-
-if ! container inspect litellm-prometheus >/dev/null 2>&1; then
+if ! ensure_running litellm-prometheus; then
   echo ">> Iniciando prometheus..."
-  # volume ext4 nasce com dono root; prometheus roda como nobody (65534)
+  # Volume ext4 nasce com dono root; prometheus roda como nobody (65534).
   container run --rm --entrypoint /bin/sh -u root \
     -v litellm-promdata:/prometheus \
     docker.io/prom/prometheus:latest -c "chown -R nobody:nobody /prometheus"
@@ -128,17 +137,12 @@ if ! container inspect litellm-prometheus >/dev/null 2>&1; then
     --config.file=/etc/prometheus/conf/prometheus.yml \
     --storage.tsdb.path=/prometheus
 fi
+echo ">> prometheus em litellm-prometheus.$DNS_DOMAIN:9090 (scrape de litellm:4000/metrics)"
 
-# --- Grafana (UI de métricas + traces; datasources Tempo e Prometheus) ---
-PROM_IP=$(get_ip litellm-prometheus)
-mkdir -p config/grafana/provisioning/datasources
-sed -e "s/__GW__/$GW/g" \
-    config/grafana/provisioning/datasources/datasources.yaml.tpl \
-    > config/grafana/provisioning/datasources/datasources.yaml
-
-if ! container inspect litellm-grafana >/dev/null 2>&1; then
+# --- Grafana (UI única: Prometheus métricas + Tempo traces) ---
+if ! ensure_running litellm-grafana; then
   echo ">> Iniciando grafana..."
-  # volume ext4 nasce root; a imagem do grafana roda como uid 472
+  # Volume ext4 nasce root; a imagem do grafana roda como uid 472.
   container run --rm --entrypoint /bin/sh -u root \
     -v litellm-grafanadata:/var/lib/grafana \
     docker.io/grafana/grafana:11.3.0 -c "chown -R 472:472 /var/lib/grafana" 2>/dev/null || true
@@ -150,13 +154,15 @@ if ! container inspect litellm-grafana >/dev/null 2>&1; then
     -v litellm-grafanadata:/var/lib/grafana \
     docker.io/grafana/grafana:11.3.0
 fi
-echo ">> grafana em $(get_ip litellm-grafana) (host: http://localhost:3000)"
+echo ">> grafana em litellm-grafana.$DNS_DOMAIN:3000 (host: http://localhost:3000)"
 
 echo
 echo "Stack no ar:"
 container ls | grep -E "^ID|litellm"
 echo
-echo "LiteLLM UI:   http://localhost:4000/ui  (login: admin / LITELLM_MASTER_KEY do .env)"
-echo "Prometheus:   http://localhost:9090"
-echo "Tempo (API):  http://localhost:3200   (traces via OTLP: litellm -> otel-collector -> tempo)"
-echo "Grafana:      http://localhost:3000   (login: admin / GRAFANA_ADMIN_PASSWORD do .env)"
+echo "LiteLLM API:    http://localhost:4000/v1    (Bearer: LITELLM_MASTER_KEY)"
+echo "LiteLLM MCP:    http://localhost:4000/mcp    (Bearer: LITELLM_MASTER_KEY)"
+echo "LiteLLM UI:     http://localhost:4000/ui     (login: LITELLM_MASTER_KEY)"
+echo "Prometheus:     http://localhost:9090        (scrape do /metrics do litellm)"
+echo "Tempo API:      http://localhost:3200        (traces via OTLP: litellm → tempo:4317)"
+echo "Grafana:        http://localhost:3000        (login: admin / GRAFANA_ADMIN_PASSWORD)"
